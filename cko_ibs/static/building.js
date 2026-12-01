@@ -179,12 +179,14 @@
       const action = key.actions.find((a) => a.function) || key.actions[0];
       const fn = action?.function ? state.fnById.get(action.function) : null;
       const st = fn ? fnState(fn) : null;
-      const broken = key.actions.some((a) => a.no_actuator);
+      const missing = key.actions.filter((a) => a.no_actuator);
+      const broken = missing.length > 0;
+      const brokenText = missing.map((a) => `${(a.action || "Befehl").split(",")[0]} ${a.address}`).join(", ");
       const title = key.actions.map((a) => `${a.action || "senden"} → ${a.address} ${a.ga_name}${a.no_actuator ? " (kein Empfänger verknüpft)" : ""}`).join("\n");
       return `<button type="button" class="bd-key ${st?.on ? "on" : ""} ${broken ? "broken" : ""}" data-key-fn="${fn?.id || ""}" data-key-ga="${esc(action?.address || "")}" title="${esc(title)}">
         <small>${esc(key.side ? `${key.label} ${key.side}`.replace(/,.*$/, "") : key.label)}</small>
         <b>${fn ? `${fn.icon} ` : ""}${esc(action?.label || "–")}</b>
-        <em>${broken ? "⚠ kein Empfänger verknüpft" : esc(action?.action || "")}</em></button>`;
+        <em>${broken ? `⚠ kein Empfänger: ${esc(brokenText)}` : esc(action?.action || "")}</em></button>`;
     };
     const rowsHtml = [...rows.values()].map((keys) => {
       keys.sort((a, b) => sides.indexOf(a.side) - sides.indexOf(b.side));
