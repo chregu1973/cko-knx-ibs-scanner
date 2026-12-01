@@ -3,6 +3,15 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
+## Version 1.2.0 – Funktionserkennung und Raum-Visu
+
+- **Funktionen automatisch erkennen** – ohne Namenskonvention: Aus Verknüpfungen, Datentypen, Flags und Geräten wird erkannt, was geschaltet wird (Licht geschaltet/gedimmt/Farbe, Steckdose, Storen mit Lamelle, Rollladen, Markise, Vorhang, Heizung/Raumregler, Messwerte, Szenen). Alle Adressen eines Aktorkanals bilden eine Funktion (Schalten + Status + Dimmen + Wert bzw. Auf/Ab + Stopp + Position + Lamelle). GAs an mehreren Kanälen werden zu Gruppen- bzw. Zentralfunktionen. ETS6-Funktionen im Raum haben Vorrang.
+- **Raum aus dem Projekt:** vom Taster/Sensor im Raum, der dieselbe GA sendet (Aktoren sitzen im Verteiler), sonst aus Raumnummer/-name im GA-Namen (führende Nullen egal). Vom GA-Namen wird nur die im Raum eindeutige Bezeichnung gebraucht – Etage, Raum, Gewerk und Befehlswörter werden entfernt.
+- **Raumansicht als einfache Visu:** Klick auf einen Raum zeigt die Funktionen als Kacheln mit Live-Status und Bedienung (Ein/Aus, Helligkeit, Auf/Stopp/Ab, Position), «Status lesen», Details mit Begründung und Typ-Korrektur (gespeichert auf diesem PC).
+- **Taster-Abbild:** jede Taste/Wippe mit der Funktion, die sie bedient; ⚠ wenn ein Taster einen Befehl sendet, den kein Gerät empfängt.
+- **Gebäude:** Etagen immer von oben nach unten (UG/EG/OG/DG aus dem Namen erkannt) – vorher konnte das 1.OG unter dem EG stehen. Übersicht mit Anzahl erkannter Funktionen, «Zentral & ohne Raum» und Export der Funktionsliste als CSV.
+- ETS-Projekt wird mit deutschen Objekttexten gelesen («Taste 1, links», «Schalten»).
+
 ## Version 1.1.1
 
 - Datentyp-Vermutung: 1-Byte-Adressen ohne Hinweis im Namen werden als Prozent (5.001) vermutet statt als Zähler (5.010) – z. B. «40 %» statt «102 counter pulses».
