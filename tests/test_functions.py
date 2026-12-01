@@ -125,6 +125,48 @@ def test_actuator_counts_as_receiver_even_without_write_flag() -> None:
     assert keys[("2", "")]["actions"][0]["no_actuator"] is False
 
 
+def test_room_values_temperature_and_humidity() -> None:
+    project = _project()
+    rtr = {"read": True, "write": False, "communication": True, "transmit": True, "update": False, "read_on_init": False}
+    project["communication_objects"].update({
+        # Raumbediengerät im Raum: Temperatur und relative Feuchte
+        "r1": _obj("1.1.20", 0, "Raumtemperatur", "Istwert", ["0/3/50"], rtr, 9, 1),
+        "r2": _obj("1.1.20", 1, "Feuchte", "Messwert", ["0/3/51"], rtr, 9, 7),
+        # unbekanntes Gerät ohne Raum: absolute Feuchte
+        "k1": _obj("1.1.30", 0, "Kanal 1", "Wert senden", ["0/3/52"], rtr, 14),
+    })
+    project["devices"]["1.1.20"] = {"name": "Raumbediengerät", "hardware_name": "Raumbediengerät", "communication_object_ids": ["r1", "r2"], "channels": {}}
+    project["devices"]["1.1.30"] = {"name": "Gerät", "hardware_name": "Modul X", "communication_object_ids": ["k1"], "channels": {}}
+    project["locations"]["b"]["spaces"]["eg"]["spaces"]["kueche"]["devices"].append("1.1.20")
+    for address, name, main, sub in (("0/3/50", "UG | Korridor | Temperatur | s-wer", 9, 1),
+                                     ("0/3/51", "UG | Korridor | Feuchte % rF | s-wer", 9, 7),
+                                     ("0/3/52", "UG | Korridor | Feuchte g/m³ | s-wer", 14, None)):
+        project["group_addresses"][address] = _ga(address, name, main, sub)
+    functions = detect_functions(project)["functions"]
+    climate = next(fn for fn in functions if fn["kind"] == "raumregler")
+    assert {ga["address"]: ga["role"] for ga in climate["group_addresses"]} == {"0/3/50": "istwert", "0/3/51": "feuchte"}
+    absolute = next(fn for fn in functions if any(ga["address"] == "0/3/52" for ga in fn["group_addresses"]))
+    assert absolute["kind"] == "feuchte" and absolute["group_addresses"][0]["role"] == "feuchte"
+
+
+def test_scene_without_datatype_or_as_counter_becomes_scene_number() -> None:
+    from cko_ibs.project_reader import group_address_rows
+
+    send = {"read": False, "write": False, "communication": True, "transmit": True, "update": False, "read_on_init": False}
+    objects = {
+        "a": {**_obj("1.1.113", 1, "Taste 1: I", "Szene", ["1/0/200"], send), "object_size": "1 Byte", "dpts": []},
+        "b": {**_obj("1.1.5", 9, "Ausgang J", "8-Bit-Szene", ["1/0/200"], W), "object_size": "1 Byte",
+              "dpts": [{"main": 5, "sub": 10}]},
+        "c": {**_obj("1.1.5", 3, "Ausgang C", "Helligkeitswert", ["1/0/9"], W), "object_size": "1 Byte",
+              "dpts": [{"main": 5, "sub": 10}]},
+    }
+    gas = {"1/0/200": {**_ga("1/0/200", "Szenen (1-30) | e"), "communication_object_ids": ["a", "b"]},
+           "1/0/9": {**_ga("1/0/9", "Küche Wert"), "communication_object_ids": ["c"]}}
+    rows = {row["address"]: row for row in group_address_rows(gas, objects)}
+    assert rows["1/0/200"]["dpt"] == "17.001"
+    assert rows["1/0/9"]["dpt"] == "5.010"  # ohne «Szene» bleibt es beim Objekt-Datentyp
+
+
 def test_clean_name_removes_room_floor_and_command_words() -> None:
     room = {"name": "02.04 Büro 1", "number": "", "floor": "2. OG"}
     assert _clean_name("02.04 Büro 1 Downlights | s-ea", room) == "Downlights"

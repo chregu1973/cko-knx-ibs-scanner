@@ -20,6 +20,7 @@
     ["wert", "# Wert"],
   ];
   const SHADING = new Set(["storen", "rollladen", "markise", "vorhang", "beschattung"]);
+  const MEASURED = new Set(["raumregler", "heizung", "temperatur", "feuchte", "luftqualitaet", "helligkeit", "wind", "energie", "fenster", "praesenz", "wert"]);
   const SWITCHING = new Set(["licht", "licht_dimmbar", "licht_farbe", "licht_tw", "steckdose", "schalten"]);
   const OVERRIDE_STORE = "cko-ibs-function-kinds";
 
@@ -94,6 +95,8 @@
       if (setpoint && valueOf(setpoint) != null) parts.push(`Soll ${text(setpoint)}`);
       if (output && valueOf(output) != null) parts.push(`Stell ${text(output)}`);
       if (mode && valueOf(mode) != null) parts.push(text(mode));
+      fn.group_addresses.filter((ga) => ["feuchte", "co2", "helligkeit"].includes(ga.role) && valueOf(ga.address) != null)
+        .forEach((ga) => parts.push(`${ga.role === "feuchte" ? "Feuchte" : ga.role === "co2" ? "CO₂" : "Hell"} ${text(ga.address)}`));
       return {on: null, text: parts.join(" · ") || "–"};
     }
     const first = fn.group_addresses[0]?.address;
@@ -158,6 +161,7 @@
         ${position ? `<input class="bd-slider" type="range" min="0" max="100" step="1" value="${typeof st.level === "number" ? Math.round(st.level) : 0}" data-act="position" aria-label="Position" />` : ""}`;
     }
     if (fn.kind === "szene" && fn.group_addresses[0]) controls = '<button type="button" class="bd-act" data-act="open">Szene …</button>';
+    if (MEASURED.has(fn.kind)) controls += '<button type="button" class="bd-act" data-act="read" title="Aktuelle Werte am Bus abfragen">↻ Lesen</button>';
     const visualClass = SHADING.has(fn.kind) ? "shade" : fn.kind.startsWith("licht") ? "light" : "";
     const shadeFill = SHADING.has(fn.kind) && typeof st.level === "number" ? `style="--shade:${Math.round(st.level)}%"` : "";
     return `<article class="bd-fn ${st.on ? "on" : ""} ${visualClass}" data-fn="${fn.id}" ${shadeFill}>
@@ -166,6 +170,14 @@
       <div class="bd-fn-state">${esc(st.text)}</div>
       ${controls ? `<div class="bd-fn-controls">${controls}</div>` : ""}</article>`;
   }
+
+  const paramRank = (p) => {
+    const text = `${p.name}`.toLowerCase();
+    if (/szene/.test(text)) return 0;
+    if (/funktion|verwendung/.test(text) && !/led/.test(text)) return 1;
+    if (/wert|lang/.test(text) && !/led|helligkeit/.test(text)) return 2;
+    return /led|farbe|helligkeit/.test(text) ? 9 : 5;
+  };
 
   function buttonPlate(button) {
     const sides = ["links", "rechts", "oben", "unten"];
@@ -182,18 +194,25 @@
       const missing = key.actions.filter((a) => a.no_actuator);
       const broken = missing.length > 0;
       const brokenText = missing.map((a) => `${(a.action || "Befehl").split(",")[0]} ${a.address}`).join(", ");
-      const title = key.actions.map((a) => `${a.action || "senden"} → ${a.address} ${a.ga_name}${a.no_actuator ? " (kein Empfänger verknüpft)" : ""}`).join("\n");
+      const params = key.parameters || [];
+      // die aussagekräftigsten Parameter sichtbar (Szene, Wert, Funktion, langer Druck), alle im Tooltip
+      const important = [...params].sort((a, b) => paramRank(a) - paramRank(b)).slice(0, 4);
+      const title = [...key.actions.map((a) => `${a.action || "senden"} → ${a.address} ${a.ga_name}${a.no_actuator ? " (kein Empfänger verknüpft)" : ""}`),
+        ...(params.length ? ["", "Parameter:", ...params.map((p) => `${p.name}: ${p.value}`)] : [])].join("\n");
       return `<button type="button" class="bd-key ${st?.on ? "on" : ""} ${broken ? "broken" : ""}" data-key-fn="${fn?.id || ""}" data-key-ga="${esc(action?.address || "")}" title="${esc(title)}">
         <small>${esc(key.side ? `${key.label} ${key.side}`.replace(/,.*$/, "") : key.label)}</small>
         <b>${fn ? `${fn.icon} ` : ""}${esc(action?.label || "–")}</b>
-        <em>${broken ? `⚠ kein Empfänger: ${esc(brokenText)}` : esc(action?.action || "")}</em></button>`;
+        <em>${broken ? `⚠ kein Empfänger: ${esc(brokenText)}` : esc(action?.action || "")}</em>
+        ${important.length ? `<span class="bd-key-params">${important.map((p) => `${esc(p.name)}: <b>${esc(p.value)}</b>`).join("<br/>")}</span>` : ""}</button>`;
     };
     const rowsHtml = [...rows.values()].map((keys) => {
       keys.sort((a, b) => sides.indexOf(a.side) - sides.indexOf(b.side));
       return `<div class="bd-key-row cols-${Math.min(keys.length, 2)}">${keys.map(keyCell).join("")}</div>`;
     }).join("");
+    const deviceParams = button.parameters || [];
     return `<div class="bd-plate"><div class="bd-plate-head"><b>${esc(button.name)}</b><small>${esc(button.address)}</small></div>
-      <div class="bd-plate-face">${rowsHtml}</div></div>`;
+      <div class="bd-plate-face">${rowsHtml}</div>
+      ${deviceParams.length ? `<details class="bd-plate-params"><summary>Geräteparameter (${deviceParams.length})</summary>${deviceParams.map((p) => `<div><span>${esc(p.name)}</span><b>${esc(p.value)}</b></div>`).join("")}</details>` : ""}</div>`;
   }
 
   function roomData(id) {
@@ -270,15 +289,16 @@
       else if (action === "down") await api.writeValue(gaOf(fn, "auf_ab"), true, label);
       else if (action === "stop") await api.writeValue(gaOf(fn, "stopp"), false, label);
       else if (action === "open") api.openControl(fn.group_addresses[0].address);
+      else if (action === "read") await readAll([fn]);
     } catch (error) { window.alert(error.message); }
   }
 
   async function readAll(functions) {
     const api = window.gmApi;
     if (!api) return;
-    if (!api.sendModeEnabled()) { window.alert("Status lesen braucht die Sende-Freigabe – oben im Gruppenmonitor oder beim ersten Bedienen freigeben."); return; }
+    if (!(await api.ensureSendMode())) return; // einmal fragen, nicht pro Adresse
     const addresses = functions.flatMap((fn) => {
-      const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert/.test(ga.role));
+      const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert|feuchte|co2|helligkeit/.test(ga.role));
       return (status.length ? status : fn.group_addresses.slice(0, 1)).map((ga) => ga.address);
     });
     for (const address of [...new Set(addresses)]) {

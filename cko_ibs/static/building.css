@@ -115,3 +115,9 @@
 .bd-kind select{flex:1}
 @media(max-width:1000px){.bd-room-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.bd-fns{grid-template-columns:1fr 1fr}.bd-room-bar{flex-wrap:wrap}}
+.bd-key-params{margin-top:4px;padding-top:4px;border-top:1px dashed #aab4c0;font-size:10px;line-height:1.35;color:#3d4957}
+.bd-key-params b{color:#1d2733}
+.bd-plate-params{margin-top:8px;font-size:11px;color:#c6d1de}
+.bd-plate-params summary{cursor:pointer;color:#8f9caf}
+.bd-plate-params div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #1c2736}
+.bd-plate-params span{color:#8f9caf}

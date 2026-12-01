@@ -1452,10 +1452,10 @@
     return send(address, {dpt: group?.dpt, value, label});
   }
   async function readValue(address) {
-    if (!gm.sendMode.enabled) return null; // Lesen nur mit Freigabe, damit nichts ungefragt auf den Bus geht
+    if (!(await ensureSendMode())) return null; // Lesen geht auch auf den Bus – gleiche Freigabe wie Senden
     return send(address, {service: "read"});
   }
-  window.gmApi = {groups: gm.groups, valueText, openControl, kindFor, writeValue, readValue,
+  window.gmApi = {groups: gm.groups, valueText, openControl, kindFor, writeValue, readValue, ensureSendMode,
                   sendModeEnabled: () => Boolean(gm.sendMode.enabled)};
   $("gm-tab-help").textContent = TAB_HELP.tiles;
   fillDatalists();
