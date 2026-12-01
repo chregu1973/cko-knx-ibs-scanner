@@ -116,6 +116,15 @@ def test_push_button_image_maps_keys_and_flags_missing_receiver() -> None:
     assert result["rooms"]["kueche"]["buttons"] == [button["id"]]
 
 
+def test_actuator_counts_as_receiver_even_without_write_flag() -> None:
+    project = _project()
+    # Projektdaten ohne Schreiben-Flag am Aktorobjekt (ETS zeigt trotzdem «S»)
+    project["communication_objects"]["j1"]["flags"] = {**W, "write": False}
+    (button,) = detect_functions(project)["buttons"]
+    keys = {(key["key"], key["side"]): key for key in button["keys"]}
+    assert keys[("2", "")]["actions"][0]["no_actuator"] is False
+
+
 def test_clean_name_removes_room_floor_and_command_words() -> None:
     room = {"name": "02.04 Büro 1", "number": "", "floor": "2. OG"}
     assert _clean_name("02.04 Büro 1 Downlights | s-ea", room) == "Downlights"

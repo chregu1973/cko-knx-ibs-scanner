@@ -760,6 +760,15 @@ def _is_command(obj: dict[str, Any]) -> bool:
     return not (mains & {9, 12, 13, 14, 16} or measured)
 
 
+def _receives(index: _Index, obj: dict[str, Any], sender: str) -> bool:
+    """Empfängt ein Objekt eines anderen Geräts die GA? Schreiben-Flag oder Aktorobjekt – das Flag allein
+    reicht nicht: bei manchen Applikationen (z. B. ABB JA/S8.230.1M) kommt es im Projekt nicht als
+    «Schreiben» an, obwohl die ETS «S» anzeigt."""
+    if not obj or str(obj.get("device_address")) == sender:
+        return False
+    return bool((obj.get("flags") or {}).get("write")) or index.object_side(obj) == "actuator"
+
+
 def _buttons(index: _Index, ga_function: dict[str, str], functions: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Taster im Raum: Tasten/Wippen und welche Funktion sie bedienen."""
     result = []
@@ -802,8 +811,7 @@ def _buttons(index: _Index, ga_function: dict[str, str], functions: dict[str, di
                 # Taster sendet einen Befehl, aber kein anderes Gerät empfängt die GA – typischer
                 # Verknüpfungsfehler bei der IBS. Messwerte (Temperatur, Lux …) gehen oft nur an die Visu.
                 "no_actuator": _is_command(obj) and not any(
-                    str((index.objects.get(o) or {}).get("device_address")) != str(device_address)
-                    and ((index.objects.get(o) or {}).get("flags") or {}).get("write")
+                    _receives(index, index.objects.get(o) or {}, str(device_address))
                     for o in index.ga_objects.get(sending, [])),
             })
         if not keys:
