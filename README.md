@@ -3,7 +3,7 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
-## Unveröffentlicht – Funktionserkennung und Raum-Visu
+## Version 1.2.0 – Funktionserkennung und Raum-Visu
 
 - **Funktionen automatisch erkennen** – ohne Namenskonvention: Aus Verknüpfungen, Datentypen, Flags und Geräten wird erkannt, was geschaltet wird (Licht geschaltet/gedimmt/Farbe, Steckdose, Storen mit Lamelle, Rollladen, Markise, Vorhang, Heizung/Raumregler, Messwerte, Szenen). Alle Adressen eines Aktorkanals bilden eine Funktion (Schalten + Status + Dimmen + Wert bzw. Auf/Ab + Stopp + Position + Lamelle). GAs an mehreren Kanälen werden zu Gruppen- bzw. Zentralfunktionen. ETS6-Funktionen im Raum haben Vorrang.
 - **Raum aus dem Projekt:** vom Taster/Sensor im Raum, der dieselbe GA sendet (Aktoren sitzen im Verteiler), sonst aus Raumnummer/-name im GA-Namen (führende Nullen egal). Vom GA-Namen wird nur die im Raum eindeutige Bezeichnung gebraucht – Etage, Raum, Gewerk und Befehlswörter werden entfernt.
