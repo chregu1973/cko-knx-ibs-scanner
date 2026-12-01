@@ -125,6 +125,30 @@ def test_actuator_counts_as_receiver_even_without_write_flag() -> None:
     assert keys[("2", "")]["actions"][0]["no_actuator"] is False
 
 
+def test_room_values_temperature_and_humidity() -> None:
+    project = _project()
+    rtr = {"read": True, "write": False, "communication": True, "transmit": True, "update": False, "read_on_init": False}
+    project["communication_objects"].update({
+        # Raumbediengerät im Raum: Temperatur und relative Feuchte
+        "r1": _obj("1.1.20", 0, "Raumtemperatur", "Istwert", ["0/3/50"], rtr, 9, 1),
+        "r2": _obj("1.1.20", 1, "Feuchte", "Messwert", ["0/3/51"], rtr, 9, 7),
+        # unbekanntes Gerät ohne Raum: absolute Feuchte
+        "k1": _obj("1.1.30", 0, "Kanal 1", "Wert senden", ["0/3/52"], rtr, 14),
+    })
+    project["devices"]["1.1.20"] = {"name": "Raumbediengerät", "hardware_name": "Raumbediengerät", "communication_object_ids": ["r1", "r2"], "channels": {}}
+    project["devices"]["1.1.30"] = {"name": "Gerät", "hardware_name": "Modul X", "communication_object_ids": ["k1"], "channels": {}}
+    project["locations"]["b"]["spaces"]["eg"]["spaces"]["kueche"]["devices"].append("1.1.20")
+    for address, name, main, sub in (("0/3/50", "UG | Korridor | Temperatur | s-wer", 9, 1),
+                                     ("0/3/51", "UG | Korridor | Feuchte % rF | s-wer", 9, 7),
+                                     ("0/3/52", "UG | Korridor | Feuchte g/m³ | s-wer", 14, None)):
+        project["group_addresses"][address] = _ga(address, name, main, sub)
+    functions = detect_functions(project)["functions"]
+    climate = next(fn for fn in functions if fn["kind"] == "raumregler")
+    assert {ga["address"]: ga["role"] for ga in climate["group_addresses"]} == {"0/3/50": "istwert", "0/3/51": "feuchte"}
+    absolute = next(fn for fn in functions if any(ga["address"] == "0/3/52" for ga in fn["group_addresses"]))
+    assert absolute["kind"] == "feuchte" and absolute["group_addresses"][0]["role"] == "feuchte"
+
+
 def test_clean_name_removes_room_floor_and_command_words() -> None:
     room = {"name": "02.04 Büro 1", "number": "", "floor": "2. OG"}
     assert _clean_name("02.04 Büro 1 Downlights | s-ea", room) == "Downlights"

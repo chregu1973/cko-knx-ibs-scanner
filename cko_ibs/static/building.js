@@ -94,6 +94,8 @@
       if (setpoint && valueOf(setpoint) != null) parts.push(`Soll ${text(setpoint)}`);
       if (output && valueOf(output) != null) parts.push(`Stell ${text(output)}`);
       if (mode && valueOf(mode) != null) parts.push(text(mode));
+      fn.group_addresses.filter((ga) => ["feuchte", "co2", "helligkeit"].includes(ga.role) && valueOf(ga.address) != null)
+        .forEach((ga) => parts.push(`${ga.role === "feuchte" ? "Feuchte" : ga.role === "co2" ? "CO₂" : "Hell"} ${text(ga.address)}`));
       return {on: null, text: parts.join(" · ") || "–"};
     }
     const first = fn.group_addresses[0]?.address;
@@ -278,7 +280,7 @@
     if (!api) return;
     if (!api.sendModeEnabled()) { window.alert("Status lesen braucht die Sende-Freigabe – oben im Gruppenmonitor oder beim ersten Bedienen freigeben."); return; }
     const addresses = functions.flatMap((fn) => {
-      const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert/.test(ga.role));
+      const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert|feuchte|co2|helligkeit/.test(ga.role));
       return (status.length ? status : fn.group_addresses.slice(0, 1)).map((ga) => ga.address);
     });
     for (const address of [...new Set(addresses)]) {

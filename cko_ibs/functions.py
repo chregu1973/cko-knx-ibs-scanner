@@ -69,6 +69,7 @@ ROLE_LABELS = {
     "lamelle": "Lamelle", "lamelle_status": "Lamelle Status", "farbe": "Farbe", "farbe_status": "Farbe Status",
     "farbtemperatur": "Farbtemperatur", "istwert": "Istwert", "sollwert": "Sollwert", "stellgroesse": "Stellgrösse",
     "betriebsart": "Betriebsart", "messwert": "Messwert", "szene": "Szene", "sperre": "Sperre", "alarm": "Alarm",
+    "feuchte": "Feuchte", "co2": "CO₂ / Luftqualität", "helligkeit": "Helligkeit",
     "anderes": "Weitere",
 }
 
@@ -213,6 +214,10 @@ class _Index:
         if flags.get("write") and not flags.get("transmit"):
             return "actuator"
         if flags.get("transmit") and flags.get("read") and not flags.get("write"):
+            mains = {d.get("main") for d in obj.get("dpts") or []}
+            text = f"{obj.get('function_text') or ''} {obj.get('text') or ''}"
+            if mains & {9, 12, 13, 14} or re.search(r"temperatur|feucht|co2|lux|helligkeit|wind|messwert", text, re.IGNORECASE):
+                return "sensor"  # Messwert eines unbekannten Geräts, kein Aktorstatus
             return "actuator"  # Statusobjekt
         if flags.get("transmit"):
             return "sensor"
@@ -258,6 +263,13 @@ def _role(dpt: str | None, bits: int | None, texts: str, status: bool, shading: 
         return "betriebsart"
     if main == 17 or main == 18:
         return "szene"
+    measured = main in (9, 12, 13, 14) or (bits or 0) >= 16
+    if measured and (main == 9 and sub == 7 or re.search(r"feucht|humid|% ?rf|g/m", t)):
+        return "feuchte"  # relative (9.007) und absolute Feuchte (g/m³)
+    if measured and (main == 9 and sub == 8 or re.search(r"co2|co₂|luftqual|ppm", t)):
+        return "co2"
+    if measured and (main == 9 and sub == 4 or re.search(r"\blux\b|helligkeit", t)):
+        return "helligkeit"
     if main == 9 or (bits == 16 and re.search(r"temp|soll|ist", t)):
         if re.search(r"soll|setpoint", t):
             return "sollwert"
@@ -697,12 +709,17 @@ def detect_functions(project: dict[str, Any]) -> dict[str, Any]:
         if not kind:
             continue
         room_id, room_reason, room_confidence = place([address], [str(group.get("name") or "")])
-        if not room_id:
-            continue
-        info["role"], info["role_label"] = ("szene", ROLE_LABELS["szene"]) if kind == "szene" else ("messwert", ROLE_LABELS["messwert"])
+        # ohne Raum trotzdem aufnehmen – erscheint unter «Zentral & ohne Raum» statt zu verschwinden
+        if kind == "szene":
+            info["role"] = "szene"
+        elif info["role"] not in ("feuchte", "co2", "helligkeit", "istwert"):
+            info["role"] = "messwert"
+        info["role_label"] = ROLE_LABELS[info["role"]]
         add({
-            "name": _clean_name(str(group.get("name") or ""), index.rooms.get(room_id)), "kind": kind, "confidence": 80,
-            "source": "sensor", "reasons": ["Sensorwert von Gerät im Raum"], "room": room_id, "room_reason": room_reason,
+            "name": _clean_name(str(group.get("name") or ""), index.rooms.get(room_id) if room_id else None),
+            "kind": kind, "confidence": 80 if room_id else 60,
+            "source": "sensor", "reasons": ["Sensorwert" + (" von Gerät im Raum" if room_id else "")], "room": room_id,
+            "room_reason": room_reason,
             "room_confidence": room_confidence, "group_addresses": [info],
         })
 
