@@ -261,6 +261,8 @@ def _role(dpt: str | None, bits: int | None, texts: str, status: bool, shading: 
         return "farbtemperatur"
     if main == 20:
         return "betriebsart"
+    if re.search(r"szene|scene", t) and main in (None, 5, 17, 18) and bits in (None, 8):
+        return "szene"  # «8-Bit-Szene» ohne DPT oder als Zähler 5.010 geführt
     if main == 17 or main == 18:
         return "szene"
     measured = main in (9, 12, 13, 14) or (bits or 0) >= 16

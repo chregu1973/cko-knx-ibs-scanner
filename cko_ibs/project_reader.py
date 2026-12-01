@@ -200,6 +200,27 @@ def _object_dpt(group_address: dict[str, Any], communication_objects: dict[str, 
     return found[0] if len(mains) == 1 and found else None
 
 
+_SCENE = re.compile(r"szene|scene", re.IGNORECASE)
+
+
+def _scene_dpt(group_address: dict[str, Any], communication_objects: dict[str, Any], dpt: str | None) -> str | None:
+    """1-Byte-Szenen ohne passenden Datentyp: Viele Aktoren führen das Szenenobjekt ohne DPT («8-Bit-Szene»),
+    andere als Zähler 5.010 – dann zeigt der Monitor «22 Impulse» statt «Szene 23». Name oder Objekttext
+    mit «Szene» und 1 Byte → Szenennummer 17.001."""
+    if dpt and dpt.split(".")[0] in ("17", "18"):
+        return None
+    if dpt and dpt not in ("5", "5.010", "5.004", "5.005", "5.006"):
+        return None
+    objects = [communication_objects.get(o) or {} for o in group_address.get("communication_object_ids") or []]
+    texts = " ".join(f"{o.get('text') or ''} {o.get('function_text') or ''}" for o in objects)
+    if not _SCENE.search(f"{group_address.get('name') or ''} {texts}"):
+        return None
+    sizes = {str(o.get("object_size") or "").lower() for o in objects} - {""}
+    if sizes and not sizes <= {"1 byte", "8 bit", "8 bits"}:
+        return None
+    return "17.001"
+
+
 def group_address_rows(group_addresses: dict[str, Any], communication_objects: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for address, group_address in group_addresses.items():
@@ -208,6 +229,9 @@ def group_address_rows(group_addresses: dict[str, Any], communication_objects: d
         if not dpt:
             dpt = _object_dpt(group_address, communication_objects)
             source = "objekt" if dpt else None
+        scene = _scene_dpt(group_address, communication_objects, dpt)
+        if scene and (source != "ga" or dpt in ("5", "5.010")):
+            dpt, source = scene, "objekt"
         rows.append(
             {
                 "address": str(group_address.get("address") or address),

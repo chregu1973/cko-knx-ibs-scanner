@@ -20,6 +20,7 @@
     ["wert", "# Wert"],
   ];
   const SHADING = new Set(["storen", "rollladen", "markise", "vorhang", "beschattung"]);
+  const MEASURED = new Set(["raumregler", "heizung", "temperatur", "feuchte", "luftqualitaet", "helligkeit", "wind", "energie", "fenster", "praesenz", "wert"]);
   const SWITCHING = new Set(["licht", "licht_dimmbar", "licht_farbe", "licht_tw", "steckdose", "schalten"]);
   const OVERRIDE_STORE = "cko-ibs-function-kinds";
 
@@ -160,6 +161,7 @@
         ${position ? `<input class="bd-slider" type="range" min="0" max="100" step="1" value="${typeof st.level === "number" ? Math.round(st.level) : 0}" data-act="position" aria-label="Position" />` : ""}`;
     }
     if (fn.kind === "szene" && fn.group_addresses[0]) controls = '<button type="button" class="bd-act" data-act="open">Szene …</button>';
+    if (MEASURED.has(fn.kind)) controls += '<button type="button" class="bd-act" data-act="read" title="Aktuelle Werte am Bus abfragen">↻ Lesen</button>';
     const visualClass = SHADING.has(fn.kind) ? "shade" : fn.kind.startsWith("licht") ? "light" : "";
     const shadeFill = SHADING.has(fn.kind) && typeof st.level === "number" ? `style="--shade:${Math.round(st.level)}%"` : "";
     return `<article class="bd-fn ${st.on ? "on" : ""} ${visualClass}" data-fn="${fn.id}" ${shadeFill}>
@@ -272,13 +274,14 @@
       else if (action === "down") await api.writeValue(gaOf(fn, "auf_ab"), true, label);
       else if (action === "stop") await api.writeValue(gaOf(fn, "stopp"), false, label);
       else if (action === "open") api.openControl(fn.group_addresses[0].address);
+      else if (action === "read") await readAll([fn]);
     } catch (error) { window.alert(error.message); }
   }
 
   async function readAll(functions) {
     const api = window.gmApi;
     if (!api) return;
-    if (!api.sendModeEnabled()) { window.alert("Status lesen braucht die Sende-Freigabe – oben im Gruppenmonitor oder beim ersten Bedienen freigeben."); return; }
+    if (!(await api.ensureSendMode())) return; // einmal fragen, nicht pro Adresse
     const addresses = functions.flatMap((fn) => {
       const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert|feuchte|co2|helligkeit/.test(ga.role));
       return (status.length ? status : fn.group_addresses.slice(0, 1)).map((ga) => ga.address);

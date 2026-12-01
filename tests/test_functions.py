@@ -149,6 +149,24 @@ def test_room_values_temperature_and_humidity() -> None:
     assert absolute["kind"] == "feuchte" and absolute["group_addresses"][0]["role"] == "feuchte"
 
 
+def test_scene_without_datatype_or_as_counter_becomes_scene_number() -> None:
+    from cko_ibs.project_reader import group_address_rows
+
+    send = {"read": False, "write": False, "communication": True, "transmit": True, "update": False, "read_on_init": False}
+    objects = {
+        "a": {**_obj("1.1.113", 1, "Taste 1: I", "Szene", ["1/0/200"], send), "object_size": "1 Byte", "dpts": []},
+        "b": {**_obj("1.1.5", 9, "Ausgang J", "8-Bit-Szene", ["1/0/200"], W), "object_size": "1 Byte",
+              "dpts": [{"main": 5, "sub": 10}]},
+        "c": {**_obj("1.1.5", 3, "Ausgang C", "Helligkeitswert", ["1/0/9"], W), "object_size": "1 Byte",
+              "dpts": [{"main": 5, "sub": 10}]},
+    }
+    gas = {"1/0/200": {**_ga("1/0/200", "Szenen (1-30) | e"), "communication_object_ids": ["a", "b"]},
+           "1/0/9": {**_ga("1/0/9", "Küche Wert"), "communication_object_ids": ["c"]}}
+    rows = {row["address"]: row for row in group_address_rows(gas, objects)}
+    assert rows["1/0/200"]["dpt"] == "17.001"
+    assert rows["1/0/9"]["dpt"] == "5.010"  # ohne «Szene» bleibt es beim Objekt-Datentyp
+
+
 def test_clean_name_removes_room_floor_and_command_words() -> None:
     room = {"name": "02.04 Büro 1", "number": "", "floor": "2. OG"}
     assert _clean_name("02.04 Büro 1 Downlights | s-ea", room) == "Downlights"
