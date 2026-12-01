@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -10,6 +11,7 @@ from xknxproject import XKNXProj
 from xknxproject.models import MEDIUM_TYPES
 from xknxproject.zip.extractor import extract
 
+from cko_ibs.functions import detect_functions
 from cko_ibs.group_monitor import range_names
 
 
@@ -222,6 +224,39 @@ SPACE_TYPES = {"Building": "Gebäude", "BuildingPart": "Gebäudeteil", "Floor": 
                "Corridor": "Flur", "Stairway": "Treppenhaus", "DistributionBoard": "Verteiler", "Area": "Bereich"}
 
 
+_FLOOR_WORDS = [
+    (re.compile(r"\b(\d+)\s*\.?\s*(?:ug|untergeschoss|kg|kellergeschoss)\b"), lambda m: -int(m.group(1))),
+    (re.compile(r"\b(?:ug|untergeschoss|kg|keller(?:geschoss)?|basement)\s*\.?\s*(\d+)\b"), lambda m: -int(m.group(1))),
+    (re.compile(r"\b(?:ug|untergeschoss|kg|keller(?:geschoss)?|basement)\b"), lambda m: -1),
+    (re.compile(r"\b(?:eg|erdgeschoss|parterre|hochparterre|ground floor)\b"), lambda m: 0),
+    (re.compile(r"\b(\d+)\s*\.?\s*(?:og|obergeschoss|stock|etage)\b"), lambda m: int(m.group(1))),
+    (re.compile(r"\b(?:og|obergeschoss|stock)\s*\.?\s*(\d+)\b"), lambda m: int(m.group(1))),
+    (re.compile(r"\b(?:og|obergeschoss)\b"), lambda m: 1),
+    (re.compile(r"\b(?:dg|dachgeschoss|attika|estrich|dachboden)\b"), lambda m: 50),
+]
+
+
+def floor_level(name: str) -> int | None:
+    """Höhenlage einer Etage aus ihrem Namen (UG = -1, EG = 0, 1.OG = 1, DG = 50); None, wenn nicht erkennbar."""
+    text = re.sub(r"(\d)(?=[a-zäöü])", r"\1 ", str(name or "").lower())  # «1OG» → «1 OG»
+    for pattern, level in _FLOOR_WORDS:
+        match = pattern.search(text)
+        if match:
+            return level(match)
+    return None
+
+
+def _sort_floors(children: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Etagen von oben nach unten ordnen (wie im Haus gezeichnet). Etagen ohne erkennbare Lage und andere
+    Bereiche behalten ihren Platz aus der ETS; nur die erkannten Etagen tauschen untereinander die Plätze."""
+    slots = [index for index, child in enumerate(children) if child["type"] == "Floor" and child.get("level") is not None]
+    ordered = sorted((children[index] for index in slots), key=lambda child: -child["level"])
+    result = list(children)
+    for index, child in zip(slots, ordered):
+        result[index] = child
+    return result
+
+
 def _building_tree(locations: dict[str, Any], functions: dict[str, Any], devices: dict[str, Any],
                    communication_objects: dict[str, Any]) -> list[dict[str, Any]]:
     """Gebäudestruktur aus der ETS: Gebäude › Etagen › Räume mit Geräten, Funktionen und Gruppenadressen."""
@@ -241,10 +276,13 @@ def _building_tree(locations: dict[str, Any], functions: dict[str, Any], devices
             device_rows.append({"address": str(address), "name": _name(device, "Gerät")})
             for object_id in device.get("communication_object_ids") or []:
                 group_addresses.update(str(link) for link in (communication_objects.get(object_id) or {}).get("group_address_links") or [])
-        children = [node(child) for child in (space.get("spaces") or {}).values()]
+        children = _sort_floors([node(child) for child in (space.get("spaces") or {}).values()])
         space_type = str(space.get("type") or "")
+        name = _name(space, SPACE_TYPES.get(space_type, "Bereich"))
         return {
-            "name": _name(space, SPACE_TYPES.get(space_type, "Bereich")),
+            "space_id": str(space.get("identifier") or ""),
+            "name": name,
+            "level": floor_level(name) if space_type == "Floor" else None,
             "type": space_type,
             "type_label": SPACE_TYPES.get(space_type, space_type or "Bereich"),
             "usage": str(space.get("usage_text") or ""),
@@ -260,7 +298,9 @@ def _building_tree(locations: dict[str, Any], functions: dict[str, Any], devices
 
 def read_project(path: Path, password: str | None = None) -> dict[str, Any]:
     """Parse an ETS project without changing it and return a compact UI model."""
-    project = XKNXProj(str(path), password=password or None).parse()
+    # Deutsche Objekttexte («Taste 1, links», «Schalten») für Funktionserkennung und Taster-Abbild;
+    # fehlt eine Übersetzung im Produkt, liefert xknxproject die Standardsprache.
+    project = XKNXProj(str(path), password=password or None, language="de-DE").parse()
     info = project.get("info", {})
     devices = project.get("devices", {}) or {}
     group_addresses = project.get("group_addresses", {}) or {}
@@ -299,4 +339,5 @@ def read_project(path: Path, password: str | None = None) -> dict[str, Any]:
         "group_ranges": range_names(project.get("group_ranges") or {}),
         "buildings": _building_tree(locations, project.get("functions") or {}, devices,
                                     project.get("communication_objects", {}) or {}),
+        "detected": detect_functions(project),
     }

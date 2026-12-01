@@ -1445,7 +1445,18 @@
   }
 
   // Schnittstelle für die Gebäude-Seite (building.js)
-  window.gmApi = {groups: gm.groups, valueText, openControl, kindFor};
+  // Für die Raum-Visu: Wert schreiben (mit Sende-Freigabe) und Status lesen
+  async function writeValue(address, value, label = "") {
+    const group = gm.groups.get(address);
+    if (!(await ensureSendMode())) return null;
+    return send(address, {dpt: group?.dpt, value, label});
+  }
+  async function readValue(address) {
+    if (!gm.sendMode.enabled) return null; // Lesen nur mit Freigabe, damit nichts ungefragt auf den Bus geht
+    return send(address, {service: "read"});
+  }
+  window.gmApi = {groups: gm.groups, valueText, openControl, kindFor, writeValue, readValue,
+                  sendModeEnabled: () => Boolean(gm.sendMode.enabled)};
   $("gm-tab-help").textContent = TAB_HELP.tiles;
   fillDatalists();
   loadGroups();
