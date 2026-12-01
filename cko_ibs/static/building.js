@@ -171,6 +171,14 @@
       ${controls ? `<div class="bd-fn-controls">${controls}</div>` : ""}</article>`;
   }
 
+  const paramRank = (p) => {
+    const text = `${p.name}`.toLowerCase();
+    if (/szene/.test(text)) return 0;
+    if (/funktion|verwendung/.test(text) && !/led/.test(text)) return 1;
+    if (/wert|lang/.test(text) && !/led|helligkeit/.test(text)) return 2;
+    return /led|farbe|helligkeit/.test(text) ? 9 : 5;
+  };
+
   function buttonPlate(button) {
     const sides = ["links", "rechts", "oben", "unten"];
     const rows = new Map();
@@ -186,18 +194,25 @@
       const missing = key.actions.filter((a) => a.no_actuator);
       const broken = missing.length > 0;
       const brokenText = missing.map((a) => `${(a.action || "Befehl").split(",")[0]} ${a.address}`).join(", ");
-      const title = key.actions.map((a) => `${a.action || "senden"} → ${a.address} ${a.ga_name}${a.no_actuator ? " (kein Empfänger verknüpft)" : ""}`).join("\n");
+      const params = key.parameters || [];
+      // die aussagekräftigsten Parameter sichtbar (Szene, Wert, Funktion, langer Druck), alle im Tooltip
+      const important = [...params].sort((a, b) => paramRank(a) - paramRank(b)).slice(0, 4);
+      const title = [...key.actions.map((a) => `${a.action || "senden"} → ${a.address} ${a.ga_name}${a.no_actuator ? " (kein Empfänger verknüpft)" : ""}`),
+        ...(params.length ? ["", "Parameter:", ...params.map((p) => `${p.name}: ${p.value}`)] : [])].join("\n");
       return `<button type="button" class="bd-key ${st?.on ? "on" : ""} ${broken ? "broken" : ""}" data-key-fn="${fn?.id || ""}" data-key-ga="${esc(action?.address || "")}" title="${esc(title)}">
         <small>${esc(key.side ? `${key.label} ${key.side}`.replace(/,.*$/, "") : key.label)}</small>
         <b>${fn ? `${fn.icon} ` : ""}${esc(action?.label || "–")}</b>
-        <em>${broken ? `⚠ kein Empfänger: ${esc(brokenText)}` : esc(action?.action || "")}</em></button>`;
+        <em>${broken ? `⚠ kein Empfänger: ${esc(brokenText)}` : esc(action?.action || "")}</em>
+        ${important.length ? `<span class="bd-key-params">${important.map((p) => `${esc(p.name)}: <b>${esc(p.value)}</b>`).join("<br/>")}</span>` : ""}</button>`;
     };
     const rowsHtml = [...rows.values()].map((keys) => {
       keys.sort((a, b) => sides.indexOf(a.side) - sides.indexOf(b.side));
       return `<div class="bd-key-row cols-${Math.min(keys.length, 2)}">${keys.map(keyCell).join("")}</div>`;
     }).join("");
+    const deviceParams = button.parameters || [];
     return `<div class="bd-plate"><div class="bd-plate-head"><b>${esc(button.name)}</b><small>${esc(button.address)}</small></div>
-      <div class="bd-plate-face">${rowsHtml}</div></div>`;
+      <div class="bd-plate-face">${rowsHtml}</div>
+      ${deviceParams.length ? `<details class="bd-plate-params"><summary>Geräteparameter (${deviceParams.length})</summary>${deviceParams.map((p) => `<div><span>${esc(p.name)}</span><b>${esc(p.value)}</b></div>`).join("")}</details>` : ""}</div>`;
   }
 
   function roomData(id) {

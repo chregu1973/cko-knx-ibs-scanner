@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from xknxproject.zip.extractor import extract
 
 from cko_ibs.functions import detect_functions
 from cko_ibs.group_monitor import range_names
+from cko_ibs.parameters import attach_parameters, read_parameters
 
 
 def _name(value: Any, fallback: str) -> str:
@@ -363,5 +365,17 @@ def read_project(path: Path, password: str | None = None) -> dict[str, Any]:
         "group_ranges": range_names(project.get("group_ranges") or {}),
         "buildings": _building_tree(locations, project.get("functions") or {}, devices,
                                     project.get("communication_objects", {}) or {}),
-        "detected": detect_functions(project),
+        "detected": _detect(project, path, password),
     }
+
+
+def _detect(project: dict[str, Any], path: Path, password: str | None) -> dict[str, Any]:
+    """Funktionen und Taster erkennen, dazu die geänderten Taster-Parameter (Szenennummer, langer Druck …)."""
+    detected = detect_functions(project)
+    devices = project.get("devices") or {}
+    try:
+        wanted = {b["address"]: devices[b["address"]] for b in detected["buttons"] if b["address"] in devices}
+        attach_parameters(detected, read_parameters(path, password, wanted))
+    except Exception:  # Parameter sind eine Zugabe – der Import darf daran nicht scheitern
+        logging.getLogger(__name__).exception("Taster-Parameter konnten nicht gelesen werden")
+    return detected

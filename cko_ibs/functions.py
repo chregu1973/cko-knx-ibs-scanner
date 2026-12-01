@@ -170,6 +170,13 @@ class _Index:
             for address in obj.get("group_address_links") or []:
                 self.ga_objects[str(address)].append(object_id)
         self.device_class = {address: self._classify_device(device) for address, device in self.devices.items()}
+        # «Taste 1: {{0}}» – Platzhalter mit dem Textparameter füllen («Zusätzlicher Name» = «I»), wie die ETS
+        for obj in self.objects.values():
+            for key in ("text", "name", "function_text"):
+                if "{{" in str(obj.get(key) or ""):
+                    value = str((obj.get("text_parameter") or {}).get("value") or "")
+                    filled = re.sub(r"\{\{0(?::[^}]*)?\}\}", value, str(obj[key]))
+                    obj[key] = re.sub(r"\s+", " ", filled).strip(" :")
 
     def _walk_ranges(self, ranges: dict[str, Any], prefix: str = "") -> None:
         for key, item in ranges.items():
@@ -808,7 +815,7 @@ def _buttons(index: _Index, ga_function: dict[str, str], functions: dict[str, di
             text = f"{obj.get('text') or ''} {obj.get('name') or ''}"
             key_match = _KEY.search(text)
             side_match = _SIDE.search(text)
-            label = re.split(r",|\s-\s", str(obj.get("text") or obj.get("name") or ""))[0].strip() or f"Objekt {obj.get('number')}"
+            label = re.split(r",|\s-\s", str(obj.get("text") or obj.get("name") or ""))[0].strip(" :") or f"Objekt {obj.get('number')}"
             key = key_match.group(1) if key_match else label
             side = side_match.group(1).lower() if side_match else ""
             side = _SIDE_NORMAL.get(side, side)
@@ -816,11 +823,20 @@ def _buttons(index: _Index, ga_function: dict[str, str], functions: dict[str, di
             function_id = ga_function.get(sending) or next((ga_function[a] for a in links if a in ga_function), None)
             function = functions.get(function_id) if function_id else None
             action = str(obj.get("function_text") or "").strip()
+            # «Taste 2, Doppelklick» / «Taste 1, lang» – Bedienart zur Aktion schreiben, Seite steht schon in der Taste
+            rest = re.split(r",|\s-\s", str(obj.get("text") or obj.get("name") or ""))[1:]
+            variant = " ".join(re.sub(r"[()]", "", _SIDE.sub("", part)).strip() for part in rest)
+            variant = re.sub(r"\s+", " ", variant).strip()
+            if variant:
+                action = f"{variant}: {action}" if action else variant
             group = index.gas.get(sending) or {}
             entry = keys.setdefault(f"{key}|{side}", {
                 "key": key, "number": int(key) if str(key).isdigit() else None, "side": side, "label": label,
-                "actions": [],
+                "actions": [], "modules": [],
             })
+            module = re.search(r"(MD-\d+_M-\d+_MI-\d+)_", str(object_id))  # Parameterblock modularer Applikationen
+            if module and module.group(1) not in entry["modules"]:
+                entry["modules"].append(module.group(1))
             entry["actions"].append({
                 "action": action, "address": sending, "ga_name": str(group.get("name") or ""),
                 "label": function["name"] if function else (_clean_name(str(group.get("name") or ""), index.rooms.get(room))

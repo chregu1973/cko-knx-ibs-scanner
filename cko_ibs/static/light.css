@@ -444,6 +444,12 @@
 :root[data-theme="light"] .bd-fn-dialog::backdrop{background:rgba(89, 89, 89, 0.3)}
 :root[data-theme="light"] .bd-fn-dialog header small{color:#505d70}
 :root[data-theme="light"] .bd-fn-dialog h3{color:#505d70}
+:root[data-theme="light"] .bd-key-params{border-top:1px dashed #3f4955;color:#3d444b}
+:root[data-theme="light"] .bd-key-params b{color:#303943}
+:root[data-theme="light"] .bd-plate-params{color:#34465a}
+:root[data-theme="light"] .bd-plate-params summary{color:#505d70}
+:root[data-theme="light"] .bd-plate-params div{border-bottom:1px solid #e1e7f0}
+:root[data-theme="light"] .bd-plate-params span{color:#505d70}
 /* light-overrides.css */
 /* Handkorrekturen für das helle Design (werden an light.css angehängt) */
 :root[data-theme="light"]{--bg:#eef2f7;--panel:#ffffff;--panel2:#f7f9fc;--line:#d6dee9;--text:#142337;--muted:#56657a}
