@@ -3,6 +3,10 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
+## Version 1.2.2
+
+- Linienscan prüft auch Adresse 0 (Linien-/Bereichskoppler, IP-Router); bisher begann er bei 1.
+
 ## Version 1.2.1
 
 - **Linienscan verliert keine Abfragen mehr:** Telegramme gehen einzeln auf den Bus, das nächste erst nach der Bestätigung des vorherigen. Vorher liefen vier Abfragen gleichzeitig, und je nach Schnittstelle gingen dabei Abfragen verloren.
