@@ -24,9 +24,9 @@
 .usb-controls p { grid-column:1/-1; }
 .usb-controls .usb-required { padding:9px 11px; border:1px solid #9a661d; border-radius:8px; background:#2a1e0d; color:#ffc66f; }
 .address-scan-panel { margin-bottom:18px; }
-.address-scan-controls { display:grid; grid-template-columns:repeat(4,minmax(90px,.45fr)) minmax(150px,1fr); gap:10px; align-items:end; }
+.address-scan-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; align-items:end; }
 .address-scan-controls label { display:grid; gap:6px; color:var(--muted); font-size:11px; }
-.address-scan-controls input { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#0c141f; color:#fff; }
+.address-scan-controls input, .address-scan-controls select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#0c141f; color:#fff; }
 .scan-hint { margin:10px 0 14px; color:var(--muted); font-size:10px; line-height:1.5; }
 .address-scan-results { display:grid; grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:8px; min-height:48px; }
 .address-scan-results.empty { display:flex; align-items:center; justify-content:center; border:1px dashed var(--line); border-radius:8px; color:var(--muted); font-size:11px; }
@@ -314,3 +314,4 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .ds-interfaces button{border:1px solid #315276;background:#0c1a2a;color:#7fc2ff;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer}
 .ds-interfaces button.current{border-color:#37cc8a;color:#70e5ae}
 .ds-hint{margin:10px 0 0;color:#8f9caf;font-size:11px;line-height:1.5}
+.scan-summary.scan-failed { color:#ffb86b; }

@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>CKO KNX IBS Scanner</title>
     <link rel="icon" href="/static/cko-toolbox-logo.png" />
-    <link rel="stylesheet" href="/static/styles.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/connection.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/branding.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/sco.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/groupmonitor.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/building.css?v=1.2.0" />
-    <link rel="stylesheet" href="/static/light.css?v=1.2.0" />
+    <link rel="stylesheet" href="/static/styles.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/connection.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/branding.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/sco.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/groupmonitor.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/building.css?v=1.2.1" />
+    <link rel="stylesheet" href="/static/light.css?v=1.2.1" />
     <script>
       // Design vor dem ersten Zeichnen setzen: gespeicherte Wahl, sonst Windows-Einstellung
       (function () {
@@ -36,7 +36,7 @@
         <button id="building-nav" class="nav-item" type="button" data-view="building"><b>6</b> <span>Gebäude</span></button>
       </nav>
       <a id="update-banner" class="update-banner" href="https://toolbox.ckoeppen.ch/tools/knx-inspector/#download" data-external="download" target="_blank" rel="noopener" hidden>⬆ <span id="update-banner-text">Neue Version verfügbar</span><small>Zur Download-Seite</small></a>
-      <div class="sidebar-version"><span>Installierte Version</span><strong id="sidebar-version">KNX IBS Scanner 1.2.0</strong>
+      <div class="sidebar-version"><span>Installierte Version</span><strong id="sidebar-version">KNX IBS Scanner 1.2.1</strong>
         <label class="update-toggle" title="Fragt beim Start einmal die öffentliche Versionsliste der CKO Toolbox ab. Es werden keine Projekt- oder Anlagendaten übertragen."><input id="update-check-toggle" type="checkbox" checked /> Beim Start auf Updates prüfen</label></div>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">☀ Helles Design</button>
       <a class="feedback-button" href="https://feedback.toolbox.ckoeppen.ch/?tool=KNX%20IBS%20Scanner" data-external="feedback" target="_blank" rel="noopener">✉ Fehler oder Idee melden</a>
@@ -158,9 +158,11 @@
           <label>Linie<input id="scan-line" type="number" min="0" max="15" value="1" /></label>
           <label>Von Gerät<input id="scan-device-from" type="number" min="1" max="255" value="1" /></label>
           <label>Bis Gerät<input id="scan-device-to" type="number" min="1" max="255" value="255" /></label>
+          <label>Parallele Abfragen<select id="scan-parallel"><option value="1" selected>1 (empfohlen)</option><option value="2">2</option><option value="4">4</option></select></label>
+          <label>Wartezeit je Adresse<select id="scan-wait"><option value="0.5">0,5 s (schnell)</option><option value="1">1 s</option><option value="1.5" selected>1,5 s (Standard)</option><option value="3">3 s</option><option value="6">6 s (mit Wiederholung)</option></select></label>
           <button id="address-scan-button" class="primary" type="button">Linie scannen</button>
         </div>
-        <p class="scan-hint">Ermittelt antwortende physikalische Adressen direkt am Bus. Kopplerfilter, RF+-Geräte ohne Versorgung und nicht erreichbare Segmente können das Ergebnis einschränken.</p>
+        <p class="scan-hint">Ermittelt antwortende physikalische Adressen direkt am Bus. Kopplerfilter, RF+-Geräte ohne Versorgung und nicht erreichbare Segmente können das Ergebnis einschränken. Fehlen Geräte (alte Geräte, VPN, langsame Schnittstelle), die Wartezeit erhöhen.</p>
         <div id="address-scan-progress" class="scan-progress" hidden><span></span><small>0 / 0 Adressen geprüft</small></div>
         <div id="address-scan-results" class="address-scan-results empty"><span>Noch kein Scan durchgeführt.</span></div>
         <section id="device-info-panel" class="device-info-panel" hidden>
@@ -473,9 +475,9 @@
     </dialog>
     <datalist id="gm-ga-list"></datalist>
     <datalist id="gm-dpt-list"></datalist>
-    <script src="/static/app.js?v=1.2.0"></script>
-    <script src="/static/sco.js?v=1.2.0"></script>
-    <script src="/static/groupmonitor.js?v=1.2.0"></script>
-    <script src="/static/building.js?v=1.2.0"></script>
+    <script src="/static/app.js?v=1.2.1"></script>
+    <script src="/static/sco.js?v=1.2.1"></script>
+    <script src="/static/groupmonitor.js?v=1.2.1"></script>
+    <script src="/static/building.js?v=1.2.1"></script>
   </body>
 </html>

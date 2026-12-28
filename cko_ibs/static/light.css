@@ -33,7 +33,7 @@
 :root[data-theme="light"] .usb-heading > span{border:1px solid #7ac0eb;background:#dee8f2;color:#0080c2}
 :root[data-theme="light"] .usb-controls select{background:#f0f5f9;color:#1f1f1f}
 :root[data-theme="light"] .usb-controls .usb-required{border:1px solid #e9bc7c;background:#f7f1e9;color:#c27500}
-:root[data-theme="light"] .address-scan-controls input{background:#eef2f8;color:#1f1f1f}
+:root[data-theme="light"] .address-scan-controls input, :root[data-theme="light"] .address-scan-controls select{background:#eef2f8;color:#1f1f1f}
 :root[data-theme="light"] .found-address{border:1px solid #c5e9da;background:#eff8f5;color:#123f2c}
 :root[data-theme="light"] .found-address:hover, :root[data-theme="light"] .found-address.selected{border-color:#66cbff;background:#e1ecf4;box-shadow:0 0 0 2px rgba(15, 31, 51, 0.024)}
 :root[data-theme="light"] .scan-summary{border:1px solid #91b1d4;background:#e3ecf5;color:#215073}
@@ -171,6 +171,7 @@
 :root[data-theme="light"] .ds-interfaces button{border:1px solid #91b1d4;background:#e9f0f7;color:#0065c2}
 :root[data-theme="light"] .ds-interfaces button.current{border-color:#83e2b8;color:#1aa765}
 :root[data-theme="light"] .ds-hint{color:#505d70}
+:root[data-theme="light"] .scan-summary.scan-failed{color:#c26500}
 /* branding.css */
 :root[data-theme="light"] .sidebar{background:radial-gradient(circle at 22% 10%, #d0dded 0, transparent 28%),
     linear-gradient(180deg, #f3f6fb 0%, #eef3f9 58%, #f1f4fa 100%);border-right-color:#cddbec;box-shadow:12px 0 40px rgba(15, 31, 51, 0.21)}

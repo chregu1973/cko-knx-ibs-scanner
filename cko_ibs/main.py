@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from xknx.exceptions import CouldNotParseAddress
 from xknx.telegram.address import GroupAddress
 
@@ -70,6 +70,11 @@ class ConnectionTestRequest(BaseModel):
 
 class DeviceCheckRequest(BaseModel):
     address: str
+
+
+class ScanAddressRequest(BaseModel):
+    address: str
+    wait_seconds: float = Field(default=1.5, ge=0.3, le=10)
 
 
 class USBConnectionRequest(BaseModel):
@@ -266,6 +271,18 @@ async def check_device(request: DeviceCheckRequest) -> dict:
         online = False
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Geräteprüfung fehlgeschlagen: {exc}") from exc
+    return {"address": request.address, "online": online}
+
+
+@app.post("/api/knx/scan-address")
+async def scan_address(request: ScanAddressRequest) -> dict:
+    """Eine Adresse des Linienscans; Sendefehler sind ein Fehler und nicht «Adresse frei»."""
+    try:
+        online = await bus_connection.scan_address(request.address, request.wait_seconds)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Ungültige physikalische KNX-Adresse.") from exc
     return {"address": request.address, "online": online}
 
 
