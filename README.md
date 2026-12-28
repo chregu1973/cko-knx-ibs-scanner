@@ -3,6 +3,11 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
+## Version 1.2.1
+
+- **Linienscan verliert keine Abfragen mehr:** Telegramme gehen einzeln auf den Bus, das nächste erst nach der Bestätigung des vorherigen. Vorher liefen vier Abfragen gleichzeitig, und je nach Schnittstelle gingen dabei Abfragen verloren.
+- Linienscan: «Parallele Abfragen» (Standard 1) und «Wartezeit je Adresse» (Standard 1,5 s) einstellbar. Adressen, die wegen eines Sendefehlers nicht geprüft werden konnten, werden gemeldet statt als frei gewertet.
+
 ## Version 1.2.0 – Funktionserkennung und Raum-Visu
 
 - **Funktionen automatisch erkennen** – ohne Namenskonvention: Aus Verknüpfungen, Datentypen, Flags und Geräten wird erkannt, was geschaltet wird (Licht geschaltet/gedimmt/Farbe, Steckdose, Storen mit Lamelle, Rollladen, Markise, Vorhang, Heizung/Raumregler, Messwerte, Szenen). Alle Adressen eines Aktorkanals bilden eine Funktion (Schalten + Status + Dimmen + Wert bzw. Auf/Ab + Stopp + Position + Lamelle). GAs an mehreren Kanälen werden zu Gruppen- bzw. Zentralfunktionen. ETS6-Funktionen im Raum haben Vorrang.

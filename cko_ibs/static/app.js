@@ -307,7 +307,13 @@ byId("address-scan-button").addEventListener("click", async () => {
     results.innerHTML = "<span>Der Scanbereich enthält ausschließlich die eigene Quelladresse.</span>";
     return;
   }
+  const parallel = Number(byId("scan-parallel").value) || 1;
+  const waitSeconds = Number(byId("scan-wait").value) || 1.5;
   const found = [];
+  const failed = [];
+  const failedNote = () => (failed.length
+    ? `<div class="scan-summary scan-failed">⚠ Ergebnis unvollständig – nicht geprüft (${failed.length}): ${escapeHtml(failed.slice(0, 12).map((item) => item.address).join(", "))}${failed.length > 12 ? " …" : ""}<br/>${escapeHtml(failed.at(-1).message)}</div>`
+    : "");
   const progress = byId("address-scan-progress");
   const bar = progress.querySelector("span");
   const label = progress.querySelector("small");
@@ -322,34 +328,40 @@ byId("address-scan-button").addEventListener("click", async () => {
 
   const checkAddress = async (address) => {
     try {
-      const response = await fetch("/api/knx/check-device", {
+      const response = await fetch("/api/knx/scan-address", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({address}),
+        body: JSON.stringify({address, wait_seconds: waitSeconds}),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Prüfung fehlgeschlagen");
       if (data.online) found.push(address);
     } catch (error) {
-      if (!cancelAddressScan) console.warn(`Adressprüfung ${address}:`, error);
+      if (!cancelAddressScan) failed.push({address, message: error.message});
     } finally {
       completed += 1;
       bar.style.width = `${(completed / scanAddresses.length) * 100}%`;
       label.textContent = `${completed} / ${scanAddresses.length} Adressen geprüft · ${found.length} gefunden`;
       const cards = addressCards(found);
-      results.innerHTML = `<div class="scan-summary">Linie ${area}.${line} · ${completed}/${scanAddresses.length} geprüft · ${found.length} belegt${sourceAddress ? ` · eigene Quelladresse ${escapeHtml(sourceAddress)} ausgelassen` : ""}</div>${cards}`;
+      results.innerHTML = `<div class="scan-summary">Linie ${area}.${line} · ${completed}/${scanAddresses.length} geprüft · ${found.length} belegt${sourceAddress ? ` · eigene Quelladresse ${escapeHtml(sourceAddress)} ausgelassen` : ""}</div>${failedNote()}${cards}`;
     }
   };
 
-  for (let index = 0; index < scanAddresses.length && !cancelAddressScan; index += 4) {
-    await Promise.all(scanAddresses.slice(index, index + 4).map(checkAddress));
-  }
+  let next = 0;
+  const worker = async () => {
+    while (next < scanAddresses.length && !cancelAddressScan) {
+      const address = scanAddresses[next];
+      next += 1;
+      await checkAddress(address);
+    }
+  };
+  await Promise.all(Array.from({length: parallel}, worker));
   button.dataset.running = "false";
   button.disabled = false;
   button.textContent = "Linie erneut scannen";
   const state = cancelAddressScan ? "abgebrochen" : "abgeschlossen";
   const cards = addressCards(found);
-  results.innerHTML = `<div class="scan-summary">Scan ${state}: Linie ${area}.${line} · ${completed} geprüft · ${found.length} belegte Adressen gefunden${sourceAddress ? ` · eigene Quelladresse ${escapeHtml(sourceAddress)} ausgelassen` : ""}</div>${cards || '<span>Keine antwortende Adresse gefunden.</span>'}`;
+  results.innerHTML = `<div class="scan-summary">Scan ${state}: Linie ${area}.${line} · ${completed} geprüft · ${found.length} belegte Adressen gefunden${sourceAddress ? ` · eigene Quelladresse ${escapeHtml(sourceAddress)} ausgelassen` : ""}</div>${failedNote()}${cards || '<span>Keine antwortende Adresse gefunden.</span>'}`;
 });
 
 byId("address-scan-results").addEventListener("click", (event) => {

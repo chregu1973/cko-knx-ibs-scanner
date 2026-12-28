@@ -14,7 +14,11 @@ from typing import Any
 
 from xknx import XKNX
 from xknx.dpt import DPTArray, DPTBinary
-from xknx.exceptions import XKNXException
+from xknx.exceptions import (
+    ManagementConnectionRefused,
+    ManagementConnectionTimeout,
+    XKNXException,
+)
 from xknx.io import ConnectionConfig, ConnectionType, SecureConfig
 from xknx.management.procedures import nm_individual_address_check
 from xknx.secure.keyring import InterfaceType, Keyring, load_keyring
@@ -22,6 +26,7 @@ from xknx.telegram import Telegram, apci
 from xknx.telegram.address import GroupAddress, IndividualAddress
 
 from cko_ibs import group_monitor, sco
+from cko_ibs.serial_cemi import serialize_sending
 from cko_ibs.usb_connection import KNXUSBInterface, find_usb_device
 
 # Erkennt SCO-Objekte an ihrer Bezeichnung im ETS-Projekt (auch an der Herstellerbezeichnung)
@@ -129,7 +134,7 @@ class BusConnection:
                     individual_address=requested_address,
                     secure_config=SecureConfig(keyring=self.data_secure_keyring) if self.data_secure_keyring else None,
                 )
-                candidate = XKNX(connection_config=config, telegram_received_cb=self._on_telegram)
+                candidate = serialize_sending(XKNX(connection_config=config, telegram_received_cb=self._on_telegram))
                 try:
                     async with asyncio.timeout(7):
                         await candidate.start()
@@ -164,7 +169,7 @@ class BusConnection:
         device = find_usb_device(device_id)
         async with self._lock:
             await self._disconnect_unlocked()
-            candidate = XKNX(telegram_received_cb=self._on_telegram)
+            candidate = serialize_sending(XKNX(telegram_received_cb=self._on_telegram))
             candidate.knxip_interface = KNXUSBInterface(candidate, device)
             candidate.current_address = IndividualAddress(requested_address)
             try:
@@ -236,7 +241,7 @@ class BusConnection:
                 individual_address=requested_address,
                 secure_config=secure,
             )
-            candidate = XKNX(connection_config=config, telegram_received_cb=self._on_telegram)
+            candidate = serialize_sending(XKNX(connection_config=config, telegram_received_cb=self._on_telegram))
             try:
                 async with asyncio.timeout(12):
                     await candidate.start()
@@ -295,6 +300,36 @@ class BusConnection:
                     "Busspannung und Belegung der Schnittstelle durch ETS prüfen."
                 ) from exc
             raise
+
+    async def scan_address(self, address: str, wait_seconds: float) -> bool:
+        """Adresse für den Linienscan prüfen; `wait_seconds` gilt nur für die Antwort des Geräts.
+
+        Ein Fehler beim Senden heisst nicht «kein Gerät» und wird deshalb gemeldet statt als frei gewertet.
+        """
+        if not self.connected or self.xknx is None:
+            raise RuntimeError("Keine aktive KNX-Verbindung.")
+        target = IndividualAddress(address)
+        online = False
+        try:
+            # Reserve für Senden und Bestätigung, auch wenn mehrere Abfragen anstehen
+            async with asyncio.timeout(wait_seconds + 20):
+                async with self.xknx.management.connection(target) as connection:
+                    with suppress(TimeoutError, ManagementConnectionTimeout):
+                        async with asyncio.timeout(wait_seconds):
+                            await connection.request(
+                                apci.DeviceDescriptorRead(descriptor=0),
+                                expected=apci.DeviceDescriptorResponse,
+                            )
+                            online = True
+        except ManagementConnectionRefused:
+            return True  # Gerät baut die Verbindung ab: Adresse ist belegt
+        except TimeoutError as exc:
+            raise RuntimeError("Telegramm konnte nicht rechtzeitig gesendet werden.") from exc
+        except XKNXException as exc:
+            if online:
+                return True  # Antwort war da, nur der Verbindungsabbau schlug fehl
+            raise RuntimeError(f"Abfrage nicht möglich: {exc}") from exc
+        return online
 
     async def read_device_info(self, address: str) -> dict[str, Any]:
         """Read standardized KNX management information from one device.
