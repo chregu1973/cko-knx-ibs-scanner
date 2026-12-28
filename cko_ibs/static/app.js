@@ -293,15 +293,15 @@ byId("address-scan-button").addEventListener("click", async () => {
   const line = Number(byId("scan-line").value);
   const first = Number(byId("scan-device-from").value);
   const last = Number(byId("scan-device-to").value);
-  if (area < 0 || area > 15 || line < 0 || line > 15 || first < 1 || last > 255 || first > last) {
+  if (area < 0 || area > 15 || line < 0 || line > 15 || first < 0 || last > 255 || first > last) {
     results.className = "address-scan-results empty";
-    results.innerHTML = "<span>Ungültiger Adressbereich. Bereich/Linie 0–15, Geräte 1–255.</span>";
+    results.innerHTML = "<span>Ungültiger Adressbereich. Bereich/Linie 0–15, Geräte 0–255.</span>";
     return;
   }
 
   const addresses = Array.from({length: last - first + 1}, (_, index) => `${area}.${line}.${first + index}`);
   const sourceAddress = byId("individual-address").value.trim();
-  const scanAddresses = addresses.filter((address) => address !== sourceAddress);
+  const scanAddresses = addresses.filter((address) => address !== sourceAddress && address !== "0.0.0"); // 0.0.0 ist keine Geräteadresse
   if (!scanAddresses.length) {
     results.className = "address-scan-results empty";
     results.innerHTML = "<span>Der Scanbereich enthält ausschließlich die eigene Quelladresse.</span>";

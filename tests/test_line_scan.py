@@ -85,6 +85,12 @@ async def test_scan_finds_every_device(parallel: int) -> None:
     assert interface.overwritten == 0
 
 
+async def test_coupler_at_address_zero_is_found(monkeypatch) -> None:
+    monkeypatch.setitem(globals(), "PRESENT", {"1.1.0"})
+    bus, _ = _bus()
+    assert await bus.scan_address("1.1.0", 0.4) is True
+
+
 async def test_device_that_refuses_the_connection_counts_as_found() -> None:
     bus, _ = _bus(refusing="1.1.12")
     assert await bus.scan_address("1.1.12", 0.3) is True
