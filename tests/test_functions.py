@@ -167,6 +167,21 @@ def test_scene_without_datatype_or_as_counter_becomes_scene_number() -> None:
     assert rows["1/0/9"]["dpt"] == "5.010"  # ohne «Szene» bleibt es beim Objekt-Datentyp
 
 
+def test_readable_comes_from_communication_and_read_flag() -> None:
+    from cko_ibs.project_reader import group_address_rows
+
+    objects = {
+        "a": _obj("1.1.5", 1, "Kanal A", "Ausfall Stellgrösse", ["1/0/1"], S, 1, 5),
+        "b": _obj("1.1.5", 2, "Kanal A", "Schalten", ["1/0/2"], W, 1, 1),
+        "c": _obj("1.1.5", 3, "Kanal A", "Status", ["1/0/3"], {**S, "communication": False}, 1, 1),
+    }
+    gas = {address: {**_ga(address, name), "communication_object_ids": ids} for address, name, ids in (
+        ("1/0/1", "Ausfall", ["a"]), ("1/0/2", "Licht Status", ["b"]), ("1/0/3", "Ohne K-Flag", ["c"]),
+        ("1/0/4", "Gemischt", ["b", "a"]), ("1/0/5", "Nicht verknüpft", []))}
+    rows = {row["address"]: row["readable"] for row in group_address_rows(gas, objects)}
+    assert rows == {"1/0/1": True, "1/0/2": False, "1/0/3": False, "1/0/4": True, "1/0/5": None}
+
+
 def test_clean_name_removes_room_floor_and_command_words() -> None:
     room = {"name": "02.04 Büro 1", "number": "", "floor": "2. OG"}
     assert _clean_name("02.04 Büro 1 Downlights | s-ea", room) == "Downlights"

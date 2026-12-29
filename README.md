@@ -3,6 +3,10 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
+## Version 1.2.3
+
+- **«Werte lesen» liest alle lesbaren Adressen:** Mit ETS-Projekt entscheidet das L-Flag der verknüpften Objekte statt Name und Datentyp. Bisher wurden z. B. Ausfallmeldungen, Stellgrössen und Betriebsarten übersprungen. Gilt auch für «Status lesen» in der Raumansicht; ohne Projekt bleibt die bisherige Auswahl.
+
 ## Version 1.2.2
 
 - Linienscan prüft auch Adresse 0 (Linien-/Bereichskoppler, IP-Router); bisher begann er bei 1.

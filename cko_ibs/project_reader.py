@@ -223,6 +223,17 @@ def _scene_dpt(group_address: dict[str, Any], communication_objects: dict[str, A
     return "17.001"
 
 
+def _readable(group_address: dict[str, Any], communication_objects: dict[str, Any]) -> bool | None:
+    """Antwortet ein Gerät auf eine Lese-Anfrage? Mindestens ein verknüpftes Objekt mit K- und L-Flag;
+    None, wenn im Projekt kein Objekt verknüpft ist (z. B. Visu oder Gerät ausserhalb des Projekts)."""
+    objects = [communication_objects[o] for o in group_address.get("communication_object_ids") or []
+               if o in communication_objects]
+    if not objects:
+        return None
+    flags = [obj.get("flags") or {} for obj in objects]
+    return any(flag.get("communication") and flag.get("read") for flag in flags)
+
+
 def group_address_rows(group_addresses: dict[str, Any], communication_objects: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for address, group_address in group_addresses.items():
@@ -241,6 +252,7 @@ def group_address_rows(group_addresses: dict[str, Any], communication_objects: d
                 "dpt": dpt,
                 "dpt_source": source,
                 "size": _object_size(group_address, communication_objects),
+                "readable": _readable(group_address, communication_objects),
             }
         )
     return rows
