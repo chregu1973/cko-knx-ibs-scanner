@@ -26,6 +26,7 @@ from xknx.telegram import Telegram, apci
 from xknx.telegram.address import GroupAddress, IndividualAddress
 
 from cko_ibs import group_monitor, sco
+from cko_ibs.manufacturers import KNX_MANUFACTURERS
 from cko_ibs.serial_cemi import serialize_sending
 from cko_ibs.usb_connection import KNXUSBInterface, find_usb_device
 
@@ -50,19 +51,32 @@ def _ga_sort_key(address: str) -> tuple[int, ...]:
         return (1 << 30,)
 SCO_LOG_SIZE = 5000
 
+# Reihenfolge = Abfragereihenfolge: am weitesten verbreitete Eigenschaften zuerst
 DEVICE_OBJECT_PROPERTIES = {
-    "object_name": 2,
-    "firmware_revision": 9,
     "serial_number": 11,
     "manufacturer_id": 12,
-    "program_version": 13,
     "order_info": 15,
+    "program_version": 13,
+    "firmware_revision": 9,
+    "object_name": 2,
     "pei_type": 16,
 }
 
-# Manufacturer ID 1 is defined for Siemens in the KNX manufacturer table.
-# Unknown IDs deliberately remain numeric instead of being guessed.
-KNX_MANUFACTURERS = {1: "Siemens"}
+# Speicherstellen (Adresse, Länge) älterer Geräte gemäss ETS-Stammdaten (knx_master.xml).
+# BCU 1 kennt keine Eigenschaften, dort gibt es nur Hersteller und Applikation.
+BCU1_MASKS = {0x0010, 0x0011, 0x0012, 0x0013, 0x1011, 0x1012, 0x1013}
+BCU1_MEMORY = {"application_id": (0x0104, 4)}
+BCU2_MEMORY = {"manufacturer_id": (0x0101, 2), "application_id": (0x0103, 5)}
+LEGACY_MEMORY = {
+    **dict.fromkeys(BCU1_MASKS, BCU1_MEMORY),
+    0x0020: BCU2_MEMORY,
+    0x0021: BCU2_MEMORY,
+    0x0700: {"order_info": (0xB607, 9), "serial_number": (0xB61A, 6), "application_id": (0xB6E5, 5)},
+}
+# Bei diesen Masken steht die Applikation in Objekt 3
+APPLICATION_OBJECT_3_MASKS = {0x0020, 0x0021, 0x0025, 0x0701, 0x0705}
+DEVICE_ANSWER_SECONDS = 3.5
+DEVICE_DETAILS_SECONDS = 40
 
 
 def connection_attempts(mode: str) -> list[tuple[str, ConnectionType, bool]]:
@@ -331,6 +345,72 @@ class BusConnection:
             raise RuntimeError(f"Abfrage nicht möglich: {exc}") from exc
         return online
 
+    async def _read_mask(self, target: IndividualAddress) -> int:
+        """Maskenversion lesen; sie bestimmt, wie die übrigen Angaben abgefragt werden."""
+        mask: int | None = None
+        try:
+            async with asyncio.timeout(24), self.xknx.management.connection(target) as connection:
+                telegram = await connection.request(
+                    apci.DeviceDescriptorRead(descriptor=0),
+                    expected=apci.DeviceDescriptorResponse,
+                )
+                mask = telegram.payload.value
+        except ManagementConnectionTimeout as exc:
+            raise TimeoutError from exc
+        except ManagementConnectionRefused as exc:
+            if mask is None:
+                raise RuntimeError(
+                    "Das Gerät ist vorhanden, hat die Verbindung aber abgebaut. "
+                    "Bitte erneut versuchen; ETS darf nicht gleichzeitig auf das Gerät zugreifen."
+                ) from exc
+        except XKNXException:
+            if mask is None:
+                raise
+        return mask
+
+    async def _read_details(self, target: IndividualAddress, mask: int) -> dict[str, bytes]:
+        """Eigenschaften und bei alten Geräten Speicherstellen lesen; Fehlendes wird ausgelassen."""
+        values: dict[str, bytes] = {}
+        properties = {} if mask in BCU1_MASKS or mask == 0x0700 else {
+            name: (0, property_id) for name, property_id in DEVICE_OBJECT_PROPERTIES.items()
+        }
+        if mask in APPLICATION_OBJECT_3_MASKS:
+            properties["application_id"] = (3, DEVICE_OBJECT_PROPERTIES["program_version"])
+        requests: list[tuple[str, apci.APCI]] = [
+            (name, apci.PropertyValueRead(object_index=index, property_id=property_id, count=1, start_index=1))
+            for name, (index, property_id) in properties.items()
+        ]
+        requests += [
+            (name, apci.MemoryRead(address=address, count=count))
+            for name, (address, count) in LEGACY_MEMORY.get(mask, {}).items()
+        ]
+        unanswered = 0  # None, sobald das Gerät eine Eigenschaft beantwortet hat
+        with suppress(TimeoutError):
+            async with asyncio.timeout(DEVICE_DETAILS_SECONDS):
+                while requests:
+                    # Nach jedem Fehler neu verbinden: Eine verspätete Antwort würde sonst der
+                    # nächsten Abfrage zugeordnet, und abgebaute Verbindungen sind nicht mehr nutzbar.
+                    with suppress(TimeoutError, XKNXException):
+                        async with self.xknx.management.connection(target) as connection:
+                            while requests:
+                                name, request = requests.pop(0)
+                                is_property = isinstance(request, apci.PropertyValueRead)
+                                if name in values or (is_property and unanswered == 2):
+                                    continue
+                                if is_property and unanswered is not None:
+                                    unanswered += 1
+                                async with asyncio.timeout(DEVICE_ANSWER_SECONDS):
+                                    telegram = await connection.request(
+                                        request,
+                                        expected=apci.PropertyValueResponse if is_property else apci.MemoryResponse,
+                                    )
+                                if is_property:
+                                    unanswered = None
+                                data = telegram.payload.data
+                                if data and (is_property or (len(data) == request.count and set(data) != {0xFF})):
+                                    values[name] = data
+        return values
+
     async def read_device_info(self, address: str) -> dict[str, Any]:
         """Read standardized KNX management information from one device.
 
@@ -353,6 +433,8 @@ class BusConnection:
             "serial_number": None,
             "firmware_revision": None,
             "program_version": None,
+            "application": None,
+            "note": None,
             "order_info": None,
             "object_name": None,
             "pei_type": None,
@@ -361,42 +443,26 @@ class BusConnection:
             "unavailable": [],
         }
 
-        async with asyncio.timeout(24):
-            async with self.xknx.management.connection(target) as connection:
-                descriptor_telegram = await connection.request(
-                    apci.DeviceDescriptorRead(descriptor=0),
-                    expected=apci.DeviceDescriptorResponse,
-                )
-                descriptor = descriptor_telegram.payload
-                if isinstance(descriptor, apci.DeviceDescriptorResponse):
-                    result["mask_version"] = f"0x{descriptor.value:04X}"
+        mask = await self._read_mask(target)
+        result["mask_version"] = f"0x{mask:04X}"
+        raw_properties = await self._read_details(target, mask)
+        result["unavailable"] = [name for name in DEVICE_OBJECT_PROPERTIES if name not in raw_properties]
 
-                raw_properties: dict[str, bytes] = {}
-                for name, property_id in DEVICE_OBJECT_PROPERTIES.items():
-                    try:
-                        async with asyncio.timeout(3.5):
-                            telegram = await connection.request(
-                                apci.PropertyValueRead(
-                                    object_index=0,
-                                    property_id=property_id,
-                                    count=1,
-                                    start_index=1,
-                                ),
-                                expected=apci.PropertyValueResponse,
-                            )
-                        payload = telegram.payload
-                        if isinstance(payload, apci.PropertyValueResponse) and payload.data:
-                            raw_properties[name] = payload.data
-                        else:
-                            result["unavailable"].append(name)
-                    except (TimeoutError, XKNXException):
-                        result["unavailable"].append(name)
-
+        application = raw_properties.get("application_id")
+        if application:
+            # Hersteller (1 oder 2 Byte), Gerätetyp (2 Byte), Version (1 Byte)
+            version = application[-1]
+            result["application"] = f"0x{application[-3:-1].hex().upper()} · V{version >> 4}.{version & 0x0F}"
+            raw_properties.setdefault("manufacturer_id", application[:-3])
         manufacturer = raw_properties.get("manufacturer_id")
         if manufacturer:
             manufacturer_id = int.from_bytes(manufacturer, "big")
             result["manufacturer_id"] = f"0x{manufacturer_id:04X}"
             result["manufacturer_name"] = KNX_MANUFACTURERS.get(manufacturer_id)
+        if mask in BCU1_MASKS:
+            result["note"] = (
+                "Älteres Gerät (BCU 1): Seriennummer und Bestellnummer sind in diesem Gerätetyp nicht abrufbar."
+            )
         serial = raw_properties.get("serial_number")
         if serial:
             result["serial_number"] = serial.hex("-").upper()
@@ -423,6 +489,7 @@ class BusConnection:
                 "serial_number",
                 "firmware_revision",
                 "program_version",
+                "application",
                 "order_info",
                 "object_name",
             )
