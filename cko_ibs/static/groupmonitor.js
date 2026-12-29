@@ -123,6 +123,7 @@
       group.dptGuessed = Boolean(data.dpt_guessed);
     }
     if (data.dpt_source) group.dptSource = data.dpt_source;
+    if (data.readable !== undefined) group.readable = data.readable;
     if (data.unit) group.unit = data.unit;
     if (!group.unit && data.info?.unit) group.unit = data.info.unit;
     group.kind = kindFor(group);
@@ -616,15 +617,23 @@
     selectTab("test");
   });
 
+  const READ_KINDS = ["temp", "lux", "wind", "humidity", "air", "power", "number", "window", "openclose"];
+  function isReadable(group) {
+    // Mit ETS-Projekt entscheidet das L-Flag der verknüpften Objekte, nicht Name oder Datentyp
+    if (typeof group.readable === "boolean") return group.readable;
+    // Im Projekt ohne verknüpftes Objekt: nur fragen, wenn die Adresse auf dem Bus schon vorkam
+    if (group.readable === null && !group.count) return false;
+    return group.status || READ_KINDS.includes(group.kind);
+  }
+
   // --- Werte lesen -------------------------------------------------------------------------
   $("gm-read-all").addEventListener("click", async () => {
     const button = $("gm-read-all");
     if (button.dataset.running === "true") { button.dataset.stop = "true"; return; }
     const query = $("gm-tile-search").value.trim().toLocaleLowerCase("de-CH");
     const filter = $("gm-tile-filter").value;
-    const targets = [...gm.groups.values()].filter((group) => tileVisible(group, query, filter)
-      && (group.status || ["temp", "lux", "wind", "humidity", "air", "power", "number", "window", "openclose"].includes(group.kind)));
-    if (!targets.length) { window.alert("Unter den angezeigten Kacheln sind keine Status- oder Messwert-Adressen. Filter «Nur Status/Messwerte» hilft beim Eingrenzen."); return; }
+    const targets = [...gm.groups.values()].filter((group) => tileVisible(group, query, filter) && isReadable(group));
+    if (!targets.length) { window.alert("Unter den angezeigten Kacheln ist keine lesbare Adresse. Mit ETS-Projekt zählt das L-Flag (Lesen) der verknüpften Objekte, ohne Projekt werden Status- und Messwert-Adressen gelesen."); return; }
     if (targets.length > 40 && !window.confirm(`${targets.length} Lese-Anfragen senden? Das dauert etwa ${Math.ceil(targets.length / 6)} Sekunden und belastet den Bus kurzzeitig.`)) return;
     try { if (!(await ensureSendMode())) return; } catch (error) { window.alert(error.message); return; }
     button.dataset.running = "true";

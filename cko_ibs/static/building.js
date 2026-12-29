@@ -298,6 +298,8 @@
     if (!api) return;
     if (!(await api.ensureSendMode())) return; // einmal fragen, nicht pro Adresse
     const addresses = functions.flatMap((fn) => {
+      const readable = fn.group_addresses.filter((ga) => group(ga.address)?.readable === true); // L-Flag im ETS-Projekt
+      if (readable.length) return readable.map((ga) => ga.address);
       const status = fn.group_addresses.filter((ga) => /status|istwert|messwert|sollwert|feuchte|co2|helligkeit/.test(ga.role));
       return (status.length ? status : fn.group_addresses.slice(0, 1)).map((ga) => ga.address);
     });
