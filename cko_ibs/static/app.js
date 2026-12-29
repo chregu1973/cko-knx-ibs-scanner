@@ -397,13 +397,14 @@ byId("read-device-info-button").addEventListener("click", async () => {
       ["Hersteller-ID", data.manufacturer_name ? data.manufacturer_id : null],
       ["Seriennummer", data.serial_number],
       ["Firmware", data.firmware_revision],
+      ["Applikation (Gerätetyp · Version)", data.application],
       ["Programmversion (Rohwert)", data.program_version],
       ["Bestellinformation", data.order_info],
       ["Objektname", data.object_name],
       ["PEI-Typ", data.pei_type],
     ].filter(([, value]) => value);
     result.className = "device-info-content";
-    result.innerHTML = `<div class="device-info-summary"><span class="device-info-quality ${escapeHtml(data.quality)}">${escapeHtml(data.quality_label)}</span><small>Angaben stammen direkt aus den vom Gerät unterstützten KNX-Managementdiensten.</small></div><div class="device-info-grid">${fields.map(([label, value]) => `<div class="device-info-item"><small>${escapeHtml(label)}</small><strong>${escapeHtml(String(value))}</strong></div>`).join("")}</div>`;
+    result.innerHTML = `<div class="device-info-summary"><span class="device-info-quality ${escapeHtml(data.quality)}">${escapeHtml(data.quality_label)}</span><small>Angaben stammen direkt aus den vom Gerät unterstützten KNX-Managementdiensten.${data.note ? ` ${escapeHtml(data.note)}` : ""}</small></div><div class="device-info-grid">${fields.map(([label, value]) => `<div class="device-info-item"><small>${escapeHtml(label)}</small><strong>${escapeHtml(String(value))}</strong></div>`).join("")}</div>`;
   } catch (error) {
     result.className = "message error";
     result.textContent = error.message;

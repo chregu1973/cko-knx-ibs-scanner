@@ -3,6 +3,11 @@
 Lokaler Windows-Assistent für KNX-Inbetriebnahme, ETS-Projektvergleich,
 KNX/IP- und KNX-USB-Diagnose.
 
+## Version 1.2.4
+
+- **Geräteinfo für alte Geräte:** BCU 1, BCU 2 und BIM M112 (Maske 7.0) werden zusätzlich über ihre Speicherstellen gelesen (Hersteller, Applikation). Antwortet ein Gerät nur teilweise oder baut es die Verbindung ab, bleiben die bereits gelesenen Angaben erhalten; bisher erschien nur eine Fehlermeldung.
+- Geräteinfo zeigt den Hersteller mit Namen (bisher nur Siemens).
+
 ## Version 1.2.3
 
 - **«Werte lesen» liest alle lesbaren Adressen:** Mit ETS-Projekt entscheidet das L-Flag der verknüpften Objekte statt Name und Datentyp. Bisher wurden z. B. Ausfallmeldungen, Stellgrössen und Betriebsarten übersprungen. Gilt auch für «Status lesen» in der Raumansicht; ohne Projekt bleibt die bisherige Auswahl.
